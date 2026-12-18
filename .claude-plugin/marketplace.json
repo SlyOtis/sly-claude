@@ -7,7 +7,7 @@
       "name": "sly-claude",
       "description": "A rule for how replies are shaped and formatted, and a Stop hook that sends back a reply that offers unasked help or tells history",
       "source": "./",
-      "version": "1.0.0"
+      "version": "1.0.1"
     }
   ]
 }

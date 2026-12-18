@@ -2,15 +2,17 @@
 # Stop hook: sends a reply back when it offers unasked help or tells history.
 set -uo pipefail
 
-IFS=$'\t' read -r active cwd transcript < <(jq -r '[.stop_hook_active // false, .cwd // ".", .transcript_path // ""] | @tsv' 2>/dev/null)
+input=$(cat)
+IFS=$'\t' read -r active cwd transcript < <(jq -r '[.stop_hook_active // false, .cwd // ".", .transcript_path // ""] | @tsv' <<<"$input" 2>/dev/null)
 [ "${active:-true}" = "true" ] && exit 0
-[ -f "$transcript" ] || exit 0
 
 # A repo that carries its own copy of this hook answers for itself.
 hooks=$(cd "$(dirname "$0")" && pwd)
 repo=$(git -C "$cwd" rev-parse --show-toplevel 2>/dev/null) && [ "$hooks" != "$repo/.claude/hooks" ] && [ -x "$repo/.claude/hooks/${0##*/}" ] && exit 0
 
-reply=$(jq -r 'select(.type == "assistant") | .message.content | select(type == "array") | .[] | select(.type == "text") | .text' "$transcript" 2>/dev/null | tail -1)
+# The reply comes with the hook input; the transcript is the fallback and may not be written yet.
+reply=$(jq -r '.last_assistant_message // empty' <<<"$input" 2>/dev/null | tail -1)
+[ -z "$reply" ] && [ -f "$transcript" ] && reply=$(jq -r 'select(.type == "assistant") | .message.content | select(type == "array") | .[] | select(.type == "text") | .text' "$transcript" 2>/dev/null | tail -1)
 
 found=$(grep -oiE '\b(want me to|should I|let me know if|feel free to|I assume|from memory|formerly|legacy|used to be|replaces the|the old|renamed from)\b|\bpreviously,' <<<"$reply" | sort -fu | paste -sd, -)
 [ -z "$found" ] && exit 0
